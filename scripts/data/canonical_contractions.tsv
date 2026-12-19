@@ -1,0 +1,45 @@
+# From the Canonical Documentation Style Guide, en/index.md at commit
+# db01e9942429dc5e9bac920d5a2dcb424bca84c8 of
+# https://github.com/canonical/documentation-style-guide, tables "Contractions you can use" and "Don't use these!".
+# The guide is published by Canonical under the Creative Commons Attribution-ShareAlike
+# 4.0 International license, https://creativecommons.org/licenses/by-sa/4.0/.
+# Changes: the two tables are merged into rows of contraction, status, and note; the status is "allowed" for the first table and "avoid" for the second, and each contraction is lowercased.
+# This file is licensed under the same license.
+contraction	status	note
+aren't	allowed	
+can't	allowed	
+could've	allowed	
+couldn't	allowed	
+didn't	allowed	
+doesn't	allowed	
+don't	allowed	
+hadn't	allowed	
+hasn't	allowed	
+haven't	allowed	
+it's	allowed	
+isn't	allowed	
+mustn't	allowed	
+o'clock	allowed	
+wasn't	allowed	
+we'll	allowed	
+we're	allowed	
+we've	allowed	
+won't	allowed	
+would've	allowed	
+wouldn't	allowed	
+you'd	allowed	
+you'll	allowed	
+you're	allowed	
+you've	allowed	
+ain't	avoid	colloquial - use isn't
+how'd	avoid	
+how'll	avoid	
+i'd	avoid	We don't use first person!
+'twas	avoid	only relevant in Christmas fables
+something's	avoid	avoid - confusion with possessive
+mayn't	avoid	
+may've	avoid	
+mightn't	avoid	
+might've	avoid	
+gonna	avoid	
+gotta	avoid	

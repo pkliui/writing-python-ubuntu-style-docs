@@ -1,0 +1,41 @@
+# AI vocabulary: the 'Words to watch' box of the section
+# 'High density of "AI vocabulary" words' on the Wikipedia page
+# 'Wikipedia:Signs of AI writing', revision 1392052166, by Wikipedia contributors,
+# https://en.wikipedia.org/w/index.php?title=Wikipedia:Signs_of_AI_writing&oldid=1392052166.
+# The page is licensed under the Creative Commons Attribution-ShareAlike 4.0
+# International license, https://creativecommons.org/licenses/by-sa/4.0/.
+# Changes: the box is converted to rows of word and qualifier, an entry written as
+# "A/B" becomes two rows, and the severity and corpus-count columns are added.
+# This file is licensed under the same license.
+# Severity: "error" when neither pre-2022 corpus uses the word; "advisory" when either
+# corpus uses it (Python 3.11.0 docs, 1,101,324 prose words; Ubuntu Server Guide
+# as archived before 30 November 2022, 122,653 prose words) or when the entry
+# carries a sense qualifier, which a word match cannot check. Inflected forms are counted.
+word	qualifier	severity	python_hits	server_guide_hits
+Additionally	especially beginning a sentence	advisory	63	8
+align with		advisory	1	0
+boasts	meaning "has"	advisory	0	0
+bolstered		error	0	0
+crucial		advisory	1	2
+deep dive		error	0	0
+delve		error	0	0
+emphasizing		advisory	4	0
+enduring		error	0	0
+enhance		advisory	39	4
+fostering		advisory	1	0
+garner		error	0	0
+highlight	as a verb	advisory	45	7
+interplay		error	0	0
+intricate		advisory	2	0
+intricacies		advisory	1	0
+landscape	as an abstract noun	advisory	1	4
+meticulous		error	0	0
+meticulously		error	0	0
+pivotal		error	0	0
+robust		advisory	16	5
+showcase		advisory	3	0
+tapestry	as an abstract noun	advisory	0	0
+testament		error	0	0
+underscore	as a verb	advisory	99	0
+valuable		advisory	7	0
+vibrant		error	0	0

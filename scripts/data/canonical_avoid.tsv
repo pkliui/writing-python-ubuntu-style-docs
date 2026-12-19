@@ -1,0 +1,26 @@
+# From the Canonical Documentation Style Guide, en/index.md at commit
+# db01e9942429dc5e9bac920d5a2dcb424bca84c8 of
+# https://github.com/canonical/documentation-style-guide, section "Words and phrases to avoid".
+# The guide is published by Canonical under the Creative Commons Attribution-ShareAlike
+# 4.0 International license, https://creativecommons.org/licenses/by-sa/4.0/.
+# Changes: the list is converted to rows of phrase and note, and each phrase is lowercased.
+# This file is licensed under the same license.
+phrase	note
+allow	This suggests that we are in a position of power, permitting users or customers to conduct certain activities.
+the ability to	Use 'We can' instead of 'We have the ability to'
+is able to	Use 'Ubuntu can' instead of 'Ubuntu is able to'
+not only...but also...	
+eliminate	
+execute	
+terminate	
+kill	
+disruptive	
+explosive	
+leverage	
+ecosystem	
+going forward	
+in order to	
+form factor	
+use case	
+end user	Use 'user' instead
+linux for human beings	
