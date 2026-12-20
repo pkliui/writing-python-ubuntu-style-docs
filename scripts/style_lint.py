@@ -3,10 +3,13 @@
 
 Usage:
     style_lint.py FILE [--type {reference,tutorial,howto,readme}] [--format {md,rst,txt}]
+                  [--original ORIGINAL]
 
 The linter reads prose only. It skips code blocks, inline code, URLs, markup, and text in
 double quotation marks, so code and quoted text are never reported. The format comes from
 the file extension (.md, .rst, anything else is plain text) unless --format is given.
+For a rewrite, --original names a copy of the text before the rewrite; the linter then
+compares the number of prose words and reports a rewrite that is longer.
 
 Each finding is printed as "path:line: LEVEL rule: message". An ERROR breaks a house rule.
 An ADVISORY needs a judgment: change the text only if the change clearly improves it. The
@@ -20,11 +23,12 @@ import bisect
 import html
 import re
 import sys
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
-PLACEHOLDER = "CODE"  # stands in for inline code, so sentences keep their shape
+PLACEHOLDER = "CODE"  # inline code becomes "CODE" plus five letters taken from its content
 DOC_TYPES = ("reference", "tutorial", "howto", "readme")
 FORMATS = {".md": "md", ".markdown": "md", ".rst": "rst", ".rest": "rst"}
 
@@ -34,7 +38,19 @@ FORMATS = {".md": "md", ".markdown": "md", ".rst": "rst", ".rest": "rst"}
 EM_DASH_MIN_WORDS = 300
 EM_DASH_PER_1000 = 1.86
 
+# Concision checks (see references/house-style.md). The sentence limits are the 95th and
+# 99th percentiles of sentence length in the Python 3.11.0 docs; the Server Guide's are 30
+# and 41 words. A repeated sentence or phrase is reported from REPEAT_MIN_WORDS tokens
+# (words, numbers, and symbols; see REPEAT_TOKEN).
+LONG_SENTENCE_ADVISORY = 31
+LONG_SENTENCE_ERROR = 43
+REPEAT_MIN_WORDS = 8
+DOUBLED_WORD = re.compile(r"\b([A-Za-z]+)(?:[ \t]{1,2}|[ \t]*\n[ \t]*)\1\b", re.I)
+
 WORD = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)*")
+# The repetition checks also compare numbers and symbols, so "section 2" and "section 3",
+# or "§2" and "§3", are different sentences. Sentence length still counts WORD only.
+REPEAT_TOKEN = re.compile(r"[A-Za-z0-9]+(?:['.][A-Za-z0-9]+)*|[^\w\s.,;:!?'\"()\[\]{}*`-]+")
 URL = re.compile(r"\b(?:https?|ftp)://\S+|\bwww\.[\w.-]+\S*")
 EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")
 QUOTED = re.compile('"[^"]*"|\u201c[^\u201d]*\u201d')
@@ -54,6 +70,23 @@ class Finding:
     rule: str
     message: str
     term: str = ""
+
+
+def code_token(content):
+    """Return one word that stands for a piece of inline code.
+
+    The word keeps the sentence shape for the other checks, and different code gives a
+    different word, so two sentences that differ only in their code are not duplicates.
+    """
+    number = zlib.crc32(content.encode("utf-8"))
+    letters = ""
+    for _ in range(5):
+        number, rest = divmod(number, 26)
+        letters += chr(ord("a") + rest)
+    return PLACEHOLDER + letters
+
+
+CODE_TOKEN = re.compile(PLACEHOLDER + "[a-z]{5}")
 
 
 def indent_of(line):
@@ -95,8 +128,8 @@ CODE_DIRECTIVES = {
 
 
 def clean_md(text):
-    text = MD_ROLE.sub(PLACEHOLDER, text)
-    text = MD_CODE.sub(PLACEHOLDER, text)
+    text = MD_ROLE.sub(lambda m: code_token(m.group(0)), text)
+    text = MD_CODE.sub(lambda m: code_token(m.group(2)), text)
     text = MD_IMAGE.sub("", text)
     text = MD_LINK.sub(r"\1", text)
     text = MD_REF_LINK.sub(r"\1", text)
@@ -287,15 +320,15 @@ RST_SUBSTITUTION = re.compile(r"\|[^|\s][^|]*?\|_{0,2}")
 
 
 def clean_rst(text):
-    text = re.sub(r"``.+?``", PLACEHOLDER, text)
+    text = re.sub(r"``(.+?)``", lambda m: code_token(m.group(1)), text)
     text = RST_TEXT_ROLE.sub(r"\1", text)
     text = RST_TITLED_ROLE.sub(r"\1", text)
-    text = RST_ROLE.sub(PLACEHOLDER, text)
+    text = RST_ROLE.sub(lambda m: code_token(m.group(0)), text)
     text = RST_LINK.sub(r"\1", text)
     text = RST_REFERENCE.sub(r"\1", text)
-    text = RST_INTERPRETED.sub(PLACEHOLDER, text)
+    text = RST_INTERPRETED.sub(lambda m: code_token(m.group(0)), text)
     text = RST_FOOTNOTE_REF.sub("", text)
-    text = RST_SUBSTITUTION.sub(PLACEHOLDER, text)
+    text = RST_SUBSTITUTION.sub(lambda m: code_token(m.group(0)), text)
     text = URL.sub("", text)
     text = EMAIL.sub("", text)
     text = text.replace("**", "").replace("*", "")
@@ -595,6 +628,33 @@ def prose_stats(doc, dash_pattern):
     return words, dashes, first_dash
 
 
+SENTENCE_END = re.compile(r"[.!?]+(?=\s+[A-Z\"'(\[]|\s*$)")
+
+
+def sentences(doc, token=WORD):
+    """Yield (start offset, token list) for each sentence of the prose blocks.
+
+    The tokens are words by default; pass REPEAT_TOKEN to keep numbers and symbols too.
+    """
+    ends = doc.block_starts[1:] + [len(doc.text)]
+    for start, end, kind in zip(doc.block_starts, ends, doc.block_kinds):
+        if kind != "prose":
+            continue
+        segment = doc.text[start:end].rstrip()
+        position = 0
+        for match in SENTENCE_END.finditer(segment):
+            piece = segment[position: match.end()]
+            words = token.findall(piece)
+            if words:
+                offset = start + position + (len(piece) - len(piece.lstrip()))
+                yield offset, words
+            position = match.end()
+        piece = segment[position:]
+        words = token.findall(piece)
+        if words:
+            yield start + position + (len(piece) - len(piece.lstrip())), words
+
+
 def check_document(blocks, fmt, doc_type, data, dash_pattern=None):
     doc = Document(blocks)
     text = doc.text
@@ -693,8 +753,69 @@ def check_document(blocks, fmt, doc_type, data, dash_pattern=None):
                f"the limit is {EM_DASH_PER_1000:g}); consider commas, parentheses, or colons",
                "em-dash")
 
+    check_concision(doc, report)
+
     findings.sort(key=lambda finding: finding.line)
     return findings, words
+
+
+def check_concision(doc, report):
+    """Report doubled words, long sentences, and repeated sentences and phrases."""
+    text = doc.text
+    for match in DOUBLED_WORD.finditer(text):
+        if doc.kind(match.start()) == "prose" and not CODE_TOKEN.fullmatch(match.group(1)):
+            report(match.start(), "ERROR", "doubled-word",
+                   f'"{match.group(1)} {match.group(1)}": the same word twice in a row', match.group(1).lower())
+
+    sentence_list = list(sentences(doc))
+    for offset, words in sentence_list:
+        count = len(words)
+        if count > LONG_SENTENCE_ERROR:
+            report(offset, "ERROR", "long-sentence",
+                   f"a sentence of {count} words; split sentences longer than {LONG_SENTENCE_ERROR} words", str(count))
+        elif count > LONG_SENTENCE_ADVISORY:
+            report(offset, "ADVISORY", "long-sentence",
+                   f"a sentence of {count} words; consider splitting sentences longer than {LONG_SENTENCE_ADVISORY} words",
+                   str(count))
+
+    repeat_list = list(sentences(doc, REPEAT_TOKEN))
+    first_seen, repeated = {}, set()
+    for index, (offset, words) in enumerate(repeat_list):
+        if len(words) < REPEAT_MIN_WORDS:
+            continue
+        key = " ".join(word.lower() for word in words)
+        if key in first_seen:
+            repeated.update((index, first_seen[key][0]))
+            report(offset, "ERROR", "repeated-sentence",
+                   f"this sentence repeats the one on line {doc.line(first_seen[key][1])}", key)
+        else:
+            first_seen[key] = (index, offset)
+
+    tokens = []  # (word, offset of the sentence); None separates sentences
+    for index, (offset, words) in enumerate(repeat_list):
+        if index not in repeated:
+            tokens.extend((word.lower(), offset) for word in words)
+            tokens.append(None)
+    first_gram, run_end = {}, -1
+    for index in range(len(tokens) - REPEAT_MIN_WORDS + 1):
+        window = tokens[index: index + REPEAT_MIN_WORDS]
+        if None in window:
+            continue
+        gram = tuple(word for word, _ in window)
+        first = first_gram.setdefault(gram, index)
+        if index - first < REPEAT_MIN_WORDS:
+            continue
+        if index > run_end:  # report each repeated stretch once, at its start
+            end = index + REPEAT_MIN_WORDS
+            while end < len(tokens) and tokens[end] is not None and first + end - index < index \
+                    and tokens[first + end - index] is not None and tokens[first + end - index][0] == tokens[end][0]:
+                end += 1
+            phrase = [word for word, _ in tokens[index:end]]
+            shown = " ".join(phrase[:12]) + (" ..." if len(phrase) > 12 else "")
+            report(window[0][1], "ADVISORY", "repeated-phrase",
+                   f'"{shown}" ({len(phrase)} words) repeats a phrase from line {doc.line(tokens[first][1])}',
+                   " ".join(phrase))
+            run_end = end - REPEAT_MIN_WORDS
 
 
 def lint_text(text, fmt, doc_type=None, data=None):
@@ -703,15 +824,31 @@ def lint_text(text, fmt, doc_type=None, data=None):
     return findings
 
 
+def prose_words(text, fmt):
+    """Count the prose words of a text, as the em-dash and length checks count them."""
+    return prose_stats(Document(extract_blocks(text, fmt)), EM_DASH[fmt])[0]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Check the prose of a document against the house style.")
     parser.add_argument("file", help="the Markdown, reStructuredText, or plain-text file to check")
     parser.add_argument("--type", choices=DOC_TYPES, help="the document type; reference pages use no contractions")
     parser.add_argument("--format", choices=("md", "rst", "txt"), help="override the format taken from the file extension")
+    parser.add_argument("--original", help="for a rewrite: a copy of the text before the rewrite")
     args = parser.parse_args(argv)
     path = Path(args.file)
     fmt = args.format or FORMATS.get(path.suffix.lower(), "txt")
-    findings = lint_text(path.read_text(encoding="utf-8", errors="replace"), fmt, args.type)
+    text = path.read_text(encoding="utf-8", errors="replace")
+    findings = lint_text(text, fmt, args.type)
+    if args.original:
+        before = prose_words(Path(args.original).read_text(encoding="utf-8", errors="replace"), fmt)
+        after = prose_words(text, fmt)
+        change = f"{(after - before) / before:+.0%}" if before else "n/a"
+        print(f"{args.file}: {after} prose words; the original has {before} ({change})")
+        if after > before:
+            findings.insert(0, Finding(1, "ERROR", "rewrite-length",
+                                       f"the rewrite has {after} prose words and the original {before}; "
+                                       "a rewrite keeps every fact and is no longer than the original"))
     for finding in findings:
         print(f"{args.file}:{finding.line}: {finding.level} {finding.rule}: {finding.message}")
     errors = sum(finding.level == "ERROR" for finding in findings)

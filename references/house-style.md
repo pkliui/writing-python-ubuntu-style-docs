@@ -17,6 +17,7 @@ needs more detail or when a linter finding needs an explanation.
 - Person and address
 - Words and phrases to avoid
 - Plain English, tone, and audience
+- Connected sentences
 - Numbers and dates
 - Grammar
 - Signs of AI writing
@@ -34,12 +35,15 @@ names, configuration keys, and all markup syntax (heading markers, list markers,
 targets, directives, roles, anchors, front matter, and HTML). A command named "kill" or
 an option named "--allow-root" stays as it is; only the sentence around it can change.
 
+There is one exception, described in "Connected sentences": a bulleted list of two cases,
+written in prose, can become two paragraphs.
+
 Quoted text and legal text (licenses, copyright notices, and terms of use) also stay as
 written.
 
 ## Precedence
 
-1. Code and markup are never edited.
+1. Code and markup are never edited, except as "Scope" describes.
 2. An explicit request from the user comes before every rule below. For example, a user
    who asks for British spelling gets British spelling.
 3. The Canonical Documentation Style Guide, except that spelling is US English.
@@ -193,6 +197,39 @@ term with no plain equivalent, and list it in the report.
 - **Respect for the reader.** Lay out the relevant information, show examples that match
   real tasks, and connect the ideas, but do not talk down to the reader or waste their
   time.
+
+## Connected sentences
+
+Make each sentence follow from the one before it. The examples below come from a real
+rewrite of a Claude skill.
+
+- **Full sentences instead of shorthand.** Where a colon or a semicolon leaves a
+  fragment, write a full sentence. "Every decision needs the user's approval; only the
+  timing differs:" became "Every decision needs the user's approval, but when you ask
+  depends on how hard the decision is to reverse." A colon that introduces a list or an
+  example stays.
+- **Conditions first.** Put the condition first, as a clause with a subject. "When
+  unsure, treat a decision as hard to reverse" became "If you are unsure which kind a
+  decision is, treat it as hard to reverse."
+- **Connecting words for what the text already says.** Where the text states a contrast
+  or a result, join the sentences with "but", "so", or "instead". When rewriting, add no
+  reason that the original does not give, because a reason is a fact.
+- **Names instead of short references.** Where a short reference makes the reader look
+  back, name the thing in full. "Either doc" became "the requirements doc, the design
+  doc".
+- **Cases as paragraphs.** Write a list of two cases as two paragraphs that start with
+  "If". This is the only change of markup that the skill makes, and it applies only to
+  lists whose items are prose.
+
+These changes can make a rewrite a little longer. The concision rule in SKILL.md makes an
+exception for this increase, and the report gives the number of prose words before and
+after.
+
+Why: the devguide asks writers to connect the ideas (see "Respect for the reader"). The
+measurements in "Calibration" show that the pre-2022 documentation joins its sentences
+with such words far more often than a Claude skill rewritten with the other rules did.
+The linter does not check these patterns, so read the text for them after the linter
+passes.
 
 ## Numbers and dates
 
@@ -349,3 +386,25 @@ The rates are per 1,000 prose words:
 The source documentation does not follow every rule of the merged style; for example,
 both corpora use Canonical's words to avoid. The linter enforces the merged house style,
 not either source as it was written.
+
+**Connected sentences.** `tools/voice_stats.py`, in the workspace folder outside this
+repository, measures sentence features with the linter's own prose extractor, over prose
+blocks only. The rates are per 100 sentences, except where the table says per 100 words.
+"Skill before" is a Claude skill after a rewrite with the other rules. "Skill after" is
+the same file after the changes in "Connected sentences".
+
+| Measure | Python 3.11.0 | Python how-to and tutorial pages | Server Guide | Skill before | Skill after |
+|---|---|---|---|---|---|
+| Sentences | 75,577 | 5,419 | 8,415 | 289 | 309 |
+| Mean sentence length (words) | 13.4 | 16.0 | 13.9 | 12.3 | 12.0 |
+| "because", "so that", "therefore", "this means", "for this reason", "since" | 2.7 | 4.9 | 2.8 | 0.3 | 0.6 |
+| "but", "however", "although", "though" | 4.1 | 7.7 | 4.6 | 0.3 | 1.0 |
+| "you" and "your" (per 100 words) | 0.6 | 1.7 | 1.8 | 0.4 | 0.6 |
+| "a", "an", and "the" (per 100 words) | 11.8 | 10.9 | 10.4 | 13.5 | 13.5 |
+| Semicolons | 4.3 | 5.5 | 0.6 | 6.9 | 3.2 |
+| Colons | 13.4 | 21.2 | 27.8 | 32.9 | 19.4 |
+
+The counts are word matches, so "since" in its sense of time also counts. Sentence length
+and the use of articles in the skill were close to the corpora. The difference was in the
+words that connect its sentences. The skill after the changes is still below the corpora,
+because its own rules keep reasons out of its text.
